@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>呪術廻戦 ファントムパレード 総合図鑑データベース</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@600;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      background-color: #07070d;
+      color: #f1f5f9;
+      font-family: 'Noto Sans JP', sans-serif;
+      min-height: 100vh;
+    }
+
+    .font-serif-jp {
+      font-family: 'Noto Serif JP', serif;
+    }
+
+    .glass-panel {
+      background: rgba(16, 17, 28, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+    }
+
+    .rarity-ssr {
+      background: linear-gradient(145deg, #1b1829 0%, #121320 100%);
+      border: 1.5px solid rgba(251, 191, 36, 0.75);
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.22);
+    }
+
+    .rarity-sr {
+      background: linear-gradient(145deg, #1a1429 0%, #11121e 100%);
+      border: 1.5px solid rgba(192, 132, 252, 0.75);
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.24);
+    }
+
+    .rarity-r {
+      background: linear-gradient(145deg, #121c2b 0%, #0f131f 100%);
+      border: 1.5px solid rgba(56, 189, 248, 0.65);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.18);
+    }
+
+    .badge-night {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.55);
+    }
+
+    .tab-active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(139, 92, 246, 0.25));
+      border-color: rgba(56, 189, 248, 0.75);
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <header class="glass-panel rounded-2xl p-5 sm:p-6 mb-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 class="font-serif-jp text-2xl sm:text-3xl font-black text-white">
+            呪術廻戦 ファントムパレード <span class="text-sky-400">総合図鑑</span>
+          </h1>
+          <p class="text-slate-400 text-xs sm:text-sm mt-1">
+            キャラクター・廻想残滓データベース（基礎表示版）
+          </p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <div id="syncStatus" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-300">
+            読み込み中...
+          </div>
+          <button id="reloadBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer">
+            再読み込み
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-5 pt-4 border-t border-slate-800 flex flex-wrap gap-2">
+        <button data-tab="characters" class="main-tab tab-active px-4 py-2 rounded-xl border border-slate-700 text-sm font-bold text-slate-300 cursor-pointer">
+          キャラクター <span id="count-characters" class="ml-1 text-xs text-sky-300">0</span>
+        </button>
+        <button data-tab="memories" class="main-tab px-4 py-2 rounded-xl border border-slate-700 text-sm font-bold text-slate-300 cursor-pointer">
+          廻想残滓 <span id="count-memories" class="ml-1 text-xs text-purple-300">0</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="glass-panel rounded-2xl p-4 sm:p-5 mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-400 mb-1">検索</label>
+          <input id="searchInput" type="text" placeholder="名前・称号・IDで検索..." class="w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2 text-sm text-white outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-400 mb-1">レアリティ</label>
+          <select id="rarityFilter" class="w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2 text-sm text-white outline-none">
+            <option value="">すべて</option>
+            <option value="SSR">SSR</option>
+            <option value="SR">SR</option>
+            <option value="R">R</option>
+          </select>
+        </div>
+        <div id="attrFilterWrap">
+          <label class="block text-xs font-bold text-slate-400 mb-1">特性</label>
+          <select id="attrFilter" class="w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2 text-sm text-white outline-none">
+            <option value="">すべて</option>
+            <option value="幻">幻</option>
+            <option value="影">影</option>
+            <option value="夜">夜</option>
+            <option value="行">行</option>
+          </select>
+        </div>
+      </div>
+      <div id="resultSummary" class="mt-3 pt-3 border-t border-slate-800 text-xs text-slate-400"></div>
+    </section>
+
+    <main id="contentArea"></main>
+  </div>
+
+  <div id="detailModal" class="fixed inset-0 z-50 hidden bg-black/80 p-4 overflow-y-auto">
+    <div class="max-w-3xl mx-auto my-6 glass-panel rounded-2xl border border-slate-700 overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 bg-slate-900 border-b border-slate-800">
+        <div id="modalTitle" class="font-serif-jp text-lg font-bold text-white"></div>
+        <button id="closeModalBtn" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white font-bold cursor-pointer">
+          ✕
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 sm:p-6 space-y-4"></div>
+    </div>
+  </div>
+
+  <script>
+    const SPREADSHEET_ID = '1ART5N_E5yqPRsvRvHaT1sM55eNYBfqfjwGLuAypp9j0';
+    const SHEET_CHARACTERS = 'キャラクター';
+    const SHEET_MEMORIES = '廻想残滓';
+
+    const state = {
+      activeTab: 'characters',
+      searchQuery: '',
+      rarityFilter: '',
+      attrFilter: '',
+      characters: [],
+      memories: []
+    };
+
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function pickField(row, keys, fallback = '') {
+      if (!row) return fallback;
+      for (const k of keys) {
+        if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
+          return String(row[k]).trim();
+        }
+      }
+      return fallback;
+    }
+
+    function normalizeImageUrl(rawUrl) {
+      if (!rawUrl) return '';
+      const url = String(rawUrl).trim();
+      if (!url) return '';
+      const fileMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (fileMatch && fileMatch[1]) {
+        return `https://lh3.googleusercontent.com/d/${fileMatch[1]}`;
+      }
+      const idMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (url.includes('drive.google.com') && idMatch && idMatch[1]) {
+        return `https://lh3.googleusercontent.com/d/${idMatch[1]}`;
+      }
+      return url;
+    }
+
+    function parseDateVal(raw) {
+      if (!raw) return Number.MAX_SAFE_INTEGER;
+      const str = String(raw).trim();
+      const norm = str.replace(/[年/.]/g, '-').replace(/月/g, '-').replace(/日/g, '');
+      const t = Date.parse(norm);
+      return Number.isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
+    }
+
+    function getRarityCardClass(rarity) {
+      const r = String(rarity || '').toUpperCase();
+      if (r === 'SSR') return 'rarity-ssr';
+      if (r === 'SR') return 'rarity-sr';
+      return 'rarity-r';
+    }
+
+    function getAttrBadge(attr) {
+      const a = String(attr || '').trim();
+      if (!a) return '';
+      if (a === '夜') {
+        return `<span class="badge-night px-2 py-0.5 rounded text-xs font-bold">夜</span>`;
+      }
+      return `<span class="px-2 py-0.5 rounded text-xs font-bold bg-slate-800 text-slate-200 border border-slate-600">${escapeHtml(a)}</span>`;
+    }
+
+    function fetchCsv(sheetName) {
+      const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}&_=${Date.now()}`;
+      return new Promise((resolve, reject) => {
+        Papa.parse(url, {
+          download: true,
+          header: true,
+          skipEmptyLines: true,
+          complete: (res) => {
+            const rows = (res.data || []).filter(r =>
+              Object.values(r || {}).some(v => v !== null && v !== undefined && String(v).trim() !== '')
+            );
+            resolve(rows);
+          },
+          error: reject
+        });
+      });
+    }
+
+    async function loadData() {
+      document.getElementById('syncStatus').textContent = '同期中...';
+      try {
+        const [chars, mems] = await Promise.all([
+          fetchCsv(SHEET_CHARACTERS),
+          fetchCsv(SHEET_MEMORIES)
+        ]);
+        state.characters = chars;
+        state.memories = mems;
+        document.getElementById('count-characters').textContent = chars.length;
+        document.getElementById('count-memories').textContent = mems.length;
+        document.getElementById('syncStatus').textContent = '同期完了';
+        renderView();
+      } catch (err) {
+        console.error(err);
+        document.getElementById('syncStatus').textContent = '取得エラー';
+        document.getElementById('contentArea').innerHTML = `
+          <div class="glass-panel rounded-2xl p-8 text-center text-rose-300">
+            データの読み込みに失敗しました。
+          </div>
+        `;
+      }
+    }
+
+    function getSortedCharacters() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const list = state.characters.filter(row => {
+        const id = pickField(row, ['キャラID', 'ID']);
+        const name = pickField(row, ['キャラ名', '名前']);
+        const title = pickField(row, ['称号']);
+        const rarity = pickField(row, ['レアリティ']).toUpperCase();
+        const attr = pickField(row, ['特性', '属性']);
+
+        if (state.rarityFilter && rarity !== state.rarityFilter) return false;
+        if (state.attrFilter && attr !== state.attrFilter) return false;
+        if (q) {
+          const hay = `${id} ${name} ${title} ${rarity} ${attr}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const earliestByName = new Map();
+      for (const row of list) {
+        const name = pickField(row, ['キャラ名', '名前']);
+        const ts = parseDateVal(pickField(row, ['実装日', 'リリース日']));
+        if (!earliestByName.has(name) || ts < earliestByName.get(name)) {
+          earliestByName.set(name, ts);
+        }
+      }
+
+      list.sort((a, b) => {
+        const nameA = pickField(a, ['キャラ名', '名前']);
+        const nameB = pickField(b, ['キャラ名', '名前']);
+        const gA = earliestByName.get(nameA) ?? Number.MAX_SAFE_INTEGER;
+        const gB = earliestByName.get(nameB) ?? Number.MAX_SAFE_INTEGER;
+        if (gA !== gB) return gA - gB;
+        if (nameA !== nameB) return nameA.localeCompare(nameB, 'ja');
+
+        const dA = parseDateVal(pickField(a, ['実装日', 'リリース日']));
+        const dB = parseDateVal(pickField(b, ['実装日', 'リリース日']));
+        if (dA !== dB) return dA - dB;
+
+        return pickField(a, ['キャラID', 'ID']).localeCompare(pickField(b, ['キャラID', 'ID']), 'ja', { numeric: true });
+      });
+
+      return list;
+    }
+
+    function renderCharacters() {
+      const list = getSortedCharacters();
+      document.getElementById('resultSummary').textContent = `キャラクター表示: ${list.length}件（キャラ名グルーピング・実装日昇順）`;
+
+      document.getElementById('contentArea').innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          ${list.map((row, idx) => {
+            const id = pickField(row, ['キャラID', 'ID']);
+            const name = pickField(row, ['キャラ名', '名前'], '名称未設定');
+            const title = pickField(row, ['称号']);
+            const rarity = pickField(row, ['レアリティ'], 'SSR').toUpperCase();
+            const attr = pickField(row, ['特性', '属性']);
+            const releaseDate = pickField(row, ['実装日', 'リリース日']);
+            const img = normalizeImageUrl(pickField(row, ['画像', '画像URL', 'アイコン', 'URL']));
+
+            return `
+              <article onclick="openCharDetail(${idx})" class="${getRarityCardClass(rarity)} rounded-2xl p-4 cursor-pointer transition hover:-translate-y-1">
+                <div class="aspect-square rounded-xl overflow-hidden bg-slate-900 border border-slate-700/60 mb-3 relative">
+                  ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(name)}" class="w-full h-full object-cover" onerror="this.style.display='none'" />` : ''}
+                  <div class="absolute top-2 left-2 flex gap-1">
+                    <span class="px-2 py-0.5 rounded text-xs font-black bg-slate-950/80 text-white border border-slate-700">${escapeHtml(rarity)}</span>
+                    ${getAttrBadge(attr)}
+                  </div>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                  <span>${escapeHtml(id)}</span>
+                  <span>${escapeHtml(releaseDate)}</span>
+                </div>
+                <h2 class="font-serif-jp text-base font-bold text-white">${escapeHtml(name)}</h2>
+                ${title ? `<p class="text-xs text-sky-300 mt-0.5 truncate">${escapeHtml(title)}</p>` : ''}
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderMemories() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const list = state.memories.filter(row => {
+        const id = pickField(row, ['廻想残滓ID', 'ID']);
+        const name = pickField(row, ['廻想残滓名', '名前']);
+        const rarity = pickField(row, ['レアリティ']).toUpperCase();
+        const effect = pickField(row, ['スキル効果', '効果', '説明']);
+        if (state.rarityFilter && rarity !== state.rarityFilter) return false;
+        if (q) {
+          const hay = `${id} ${name} ${rarity} ${effect}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('resultSummary').textContent = `廻想残滓表示: ${list.length}件`;
+
+      document.getElementById('contentArea').innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          ${list.map(row => {
+            const id = pickField(row, ['廻想残滓ID', 'ID']);
+            const name = pickField(row, ['廻想残滓名', '名前'], '名称未設定');
+            const rarity = pickField(row, ['レアリティ'], 'SSR').toUpperCase();
+            const effect = pickField(row, ['スキル効果', '効果', '説明']);
+            const img = normalizeImageUrl(pickField(row, ['画像', '画像URL', 'アイコン', 'URL']));
+
+            return `
+              <article class="${getRarityCardClass(rarity)} rounded-2xl p-4">
+                <div class="aspect-video rounded-xl overflow-hidden bg-slate-900 border border-slate-700/60 mb-3 relative">
+                  ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(name)}" class="w-full h-full object-cover" onerror="this.style.display='none'" />` : ''}
+                  <span class="absolute top-2 left-2 px-2 py-0.5 rounded text-xs font-black bg-slate-950/80 text-white border border-slate-700">${escapeHtml(rarity)}</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mb-0.5">${escapeHtml(id)}</div>
+                <h2 class="font-serif-jp text-base font-bold text-white mb-1.5">${escapeHtml(name)}</h2>
+                ${effect ? `<p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(effect)}</p>` : ''}
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function openCharDetail(index) {
+      const list = getSortedCharacters();
+      const row = list[index];
+      if (!row) return;
+
+      const id = pickField(row, ['キャラID', 'ID']);
+      const name = pickField(row, ['キャラ名', '名前'], '名称未設定');
+      const title = pickField(row, ['称号']);
+      const rarity = pickField(row, ['レアリティ'], 'SSR');
+      const attr = pickField(row, ['特性', '属性']);
+      const releaseDate = pickField(row, ['実装日', 'リリース日']);
+      const img = normalizeImageUrl(pickField(row, ['画像', '画像URL', 'アイコン', 'URL']));
+
+      document.getElementById('modalTitle').textContent = `${name}${title ? `（${title}）` : ''}`;
+      document.getElementById('modalBody').innerHTML = `
+        <div class="flex flex-col sm:flex-row gap-4 items-start">
+          <div class="w-28 h-28 rounded-xl overflow-hidden bg-slate-900 border border-slate-700 shrink-0">
+            ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(name)}" class="w-full h-full object-cover" />` : ''}
+          </div>
+          <div class="space-y-1.5 text-sm text-slate-300">
+            <div>ID: <span class="font-mono text-white">${escapeHtml(id)}</span></div>
+            <div>レアリティ: <span class="font-bold text-white">${escapeHtml(rarity)}</span> / 特性: <span class="font-bold text-white">${escapeHtml(attr || '-')}</span></div>
+            <div>実装日: <span class="text-white">${escapeHtml(releaseDate || '-')}</span></div>
+          </div>
+        </div>
+      `;
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function renderView() {
+      if (state.activeTab === 'memories') {
+        renderMemories();
+      } else {
+        renderCharacters();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.main-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.getAttribute('data-tab');
+          document.querySelectorAll('.main-tab').forEach(b => b.classList.toggle('tab-active', b === btn));
+          document.getElementById('attrFilterWrap').classList.toggle('hidden', state.activeTab === 'memories');
+          renderView();
+        });
+      });
+
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderView();
+      });
+
+      document.getElementById('rarityFilter').addEventListener('change', (e) => {
+        state.rarityFilter = e.target.value;
+        renderView();
+      });
+
+      document.getElementById('attrFilter').addEventListener('change', (e) => {
+        state.attrFilter = e.target.value;
+        renderView();
+      });
+
+      document.getElementById('reloadBtn').addEventListener('click', loadData);
+      document.getElementById('closeModalBtn').addEventListener('click', () => {
+        document.getElementById('detailModal').classList.add('hidden');
+      });
+      document.getElementById('detailModal').addEventListener('click', (e) => {
+        if (e.target.id === 'detailModal') {
+          document.getElementById('detailModal').classList.add('hidden');
+        }
+      });
+
+      loadData();
+    });
+  </script>
+</body>
+</html>
